@@ -65,15 +65,17 @@ def get_count(type):
 	# use match and switch
 	match type:
 		case 'philosophers':
-			query = f"""
-			SELECT (COUNT(DISTINCT ?entity) AS ?count) WHERE {{
-			?entity {had_occupation} {philosopher}.
-			}}
-			"""
+			condition = f"?entity {had_occupation} {philosopher}."
 		case 'philosophical_concepts':
-			query = f"""
+			condition = f"?entity {instance_of} {philosophical_concept}."
+		case 'philosophical_branches':
+			condition = f"?entity {instance_of} {philosophical_branch}."
+		case 'philosophical_movements':
+			condition = f"?entity {instance_of} {philosophical_movement}."
+
+	query = f"""
 			SELECT (COUNT(DISTINCT ?entity) AS ?count) WHERE {{
-			?entity {instance_of} {philosophical_concept}.
+			{condition}
 			}}
 			"""
 
