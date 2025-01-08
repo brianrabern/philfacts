@@ -1,8 +1,14 @@
 from openai import OpenAI
 import json
 import time
+import os
 
-from config import API_KEY
+try:
+    from config import API_KEY
+except ImportError:
+    # If config.py doesn't have API_KEY, use the environment variable instead
+    API_KEY = os.getenv("API_KEY")
+
 
 client = OpenAI(
   base_url="https://openrouter.ai/api/v1",

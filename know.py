@@ -1,5 +1,4 @@
 from SPARQLWrapper import SPARQLWrapper, JSON
-import json
 import random
 import time
 from ai import ai_format
@@ -206,7 +205,14 @@ def find_fact():
 		print(f"An error occurred: {e}")
 
 if __name__ == "__main__":
-	from config import password, login
+	import os
+
+	try:
+		from config import password, login
+	except ImportError:
+		login = os.getenv('login')
+		password = os.getenv('password')
+
 	from atproto import Client
 
 	count = 0
