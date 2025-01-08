@@ -43,7 +43,7 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
                             "(5) Use the correct pronouns (e.g., 'he,' 'she') and articles ('a,' 'an'). "
                             "(6) Ensure proper punctuation, capitalization, and pluralization. "
                             "(7) Add relevant hashtags for context. "
-                            "(8) Be sure to include the wikidata IDs for the entity and relation in the post."
+                            "(8) Be sure to cite the wikidata IDs in the post."
                             "(9) If there is no relation given base the post only on the label and description, like \"Did you know that {label} is/was {description}? (Q123)\""
                             "(10) The post should be accurate, concise, and engaging without straying from the facts.\n"
                             "IMPORTANT: Return the polished Bluesky post, and only the post, as the final output."
