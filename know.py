@@ -9,14 +9,25 @@ RETRY_DELAY = 1
 entities =[
 	'philosophers',
 	'philosophical_concepts',
+	'philosophical_branches',
+	'philosophical_movements'
 ]
 # philosophers
 had_occupation = 'wdt:P106'
 philosopher = 'wd:Q4964182'
 
-# philosophical_concepts
+
 instance_of = 'wdt:P31'
+
+# philosophical_concepts
 philosophical_concept = 'wd:Q33104279'
+
+#philosophical_branches
+philosophical_branch = 'wd:Q22811234'
+
+#philosophical_movements
+philosophical_movement = 'wd:Q2915955'
+
 
 # Relations to extract for a philosopher
 philosopher_relations = [
@@ -26,13 +37,15 @@ philosopher_relations = [
 	('notable_work', 'wdt:P800'),
 	('studied_at', 'wdt:P69'),
 	('worked_at', 'wdt:P108'),
-	('supervised', 'wdt:P185')
-]
-
-# Relations to extract for a philosophical concept
-philosophical_concept_relations = [
-('subclass_of', 'wdt:P279'),
-('opposite_of', 'wdt:P461'),
+	('supervised', 'wdt:P185'),
+	('influenced_by', 'wdt:P737'),
+	('date_of_death', 'wdt:P570'),
+	('place_of_death', 'wdt:P20'),
+	('manner_of_death', 'wdt:P1196'),
+	('award_received', 'wdt:P166'),
+	('movement', 'wdt:P135'),
+	('significant_event', 'wdt:P793'),
+	('student_was', 'wdt:P185'),
 ]
 
 def query_wikidata(query):
@@ -76,6 +89,10 @@ def get_random_entity(random_offset, type):
 			statement = f'?entity {had_occupation} {philosopher}.'
 		case 'philosophical_concepts':
 			statement = f'?entity {instance_of} {philosophical_concept}.'
+		case 'philosophical_branches':
+			statement = f'?entity {instance_of} {philosophical_branch}.'
+		case 'philosophical_movements':
+			statement = f'?entity {instance_of} {philosophical_movement}.'
 		# add more cases
 
 	query = f"""
@@ -131,58 +148,66 @@ def get_random_fact(uri, label, type):
 		return None
 
 	# use match and switch
-	match type:
-		case 'philosophers':
-			relations = philosopher_relations
-		case 'philosophical_concepts':
-			relations = philosophical_concept_relations
+	if type == 'philosophers':
+		retries = 0
+		while retries < MAX_RETRIES:
+			relation_name, relation_uri = random.choice(philosopher_relations)
 
-	retries = 0
-	while retries < MAX_RETRIES:
-		relation_name, relation_uri = random.choice(relations)
-
-		query = f"""
-			SELECT ?fact ?factLabel WHERE {{
-				<{uri}> {relation_uri} ?fact.
-				OPTIONAL {{
-					?fact rdfs:label ?factLabel.
-					FILTER(LANG(?factLabel) = "en")
+			query = f"""
+				SELECT ?fact ?factLabel WHERE {{
+					<{uri}> {relation_uri} ?fact.
+					OPTIONAL {{
+						?fact rdfs:label ?factLabel.
+						FILTER(LANG(?factLabel) = "en")
+					}}
 				}}
-			}}
-			"""
+				"""
 
-		print(f"Getting random fact for {label} relation {relation_name}...")
-		data = query_wikidata(query)
+			print(f"Getting random fact for {label} relation {relation_name}...")
+			data = query_wikidata(query)
 
 
-		if data and 'results' in data and 'bindings' in data['results'] and data['results']['bindings']:
-			if data['results']['bindings'][0].get('factLabel'):
-				object = data['results']['bindings'][0]['factLabel']['value']
-			elif data['results']['bindings'][0].get('fact'):
-				object = data['results']['bindings'][0]['fact']['value']
-			info = {
+			if data and 'results' in data and 'bindings' in data['results'] and data['results']['bindings']:
+				if data['results']['bindings'][0].get('factLabel'):
+					object = data['results']['bindings'][0]['factLabel']['value']
+				elif data['results']['bindings'][0].get('fact'):
+					object = data['results']['bindings'][0]['fact']['value']
+				info = {
+					"label": label,
+					"relation_name": relation_name,
+					"object": object,
+					"description": description,
+					"wikidata_ids": {
+						"entity": uri.split('/')[-1],
+						"relation": relation_uri
+					}
+				}
+				return info
+			else:
+				# No fact found, retry after a delay
+				retries += 1
+				print(f"Retrying ({retries}/{MAX_RETRIES})...")
+				time.sleep(RETRY_DELAY)
+
+		# No fact found after all retries
+		info = {
 				"label": label,
-				"relation_name": relation_name,
-				"object": object,
 				"description": description,
 				"wikidata_ids": {
-					"entity": uri.split('/')[-1],
-					"relation": relation_uri
+					"entity": uri.split('/')[-1]
 				}
-			}
-			return info
-		else:
-			# No fact found, retry after a delay
-			retries += 1
-			print(f"Retrying ({retries}/{MAX_RETRIES})...")
-			time.sleep(RETRY_DELAY)
-
-	# No fact found after all retries
-	info = {
+		}
+		return info
+	else:
+		info = {
 			"label": label,
-			"description": description
-	}
-	return info
+			"description": description,
+			"wikidata_ids": {
+				"entity": uri.split('/')[-1]
+			}
+		}
+		return info
+
 
 def find_fact():
 	try:
@@ -195,7 +220,6 @@ def find_fact():
 
 		fact = get_random_fact(uri, label, random_type)
 		if fact:
-			print(fact)
 			formatted = ai_format(fact)
 			return formatted
 		else:
@@ -206,6 +230,7 @@ def find_fact():
 
 if __name__ == "__main__":
 	import os
+	from atproto import Client
 
 	try:
 		from config import password, login
@@ -213,20 +238,18 @@ if __name__ == "__main__":
 		login = os.getenv('login')
 		password = os.getenv('password')
 
-	from atproto import Client
 
+	# Try to find a fact
 	count = 0
 	while count < 3:
 		fact = find_fact()
 		if fact:
 			break
 		count += 1
+
+	# Post the fact to Bluesky
 	if fact:
 		print(fact)
-	else:
-		print("Unable to find a fact after multiple attempts.")
-
-	if fact:
 		try:
 			client = Client()
 			client.login(login, password)
