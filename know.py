@@ -93,19 +93,18 @@ def get_random_entity(random_offset, type):
 			statement = f'?entity {instance_of} {philosophical_branch}.'
 		case 'philosophical_movements':
 			statement = f'?entity {instance_of} {philosophical_movement}.'
-		# add more cases
 
 	query = f"""
-				SELECT DISTINCT ?entity ?entityLabel WHERE {{
-					SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en" . }}
-					{{
-						SELECT DISTINCT ?entity WHERE {{
-						{statement}
-						}}
-						LIMIT 1 OFFSET {random_offset}
+			SELECT DISTINCT ?entity ?entityLabel WHERE {{
+				SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en" . }}
+				{{
+					SELECT DISTINCT ?entity WHERE {{
+					{statement}
 					}}
+					LIMIT 1 OFFSET {random_offset}
 				}}
-				"""
+			}}
+			"""
 
 	print(f"Querying Wikidata for random {type}...")
 	results = query_wikidata(query)
