@@ -26,7 +26,8 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
             # Create the request to the API
             completion = client.chat.completions.create(
                 # model = "gpt-3.5-turbo",
-                model ="google/gemini-2.0-flash-exp:free",
+                # model ="google/gemini-2.0-flash-exp:free",
+                model = "google/gemini-exp-1114:free",
                 messages=[
                     {
                         "role": "user",
