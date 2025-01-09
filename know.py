@@ -157,11 +157,11 @@ def get_image(entity_uri):
 
 def get_random_fact(uri, label, type):
 	if not uri or not label:
-		return None
+		return None, None
 
 	description = get_description(uri)
 	if not description:
-		return None
+		return None, None
 
 	image = get_image(uri)
 
@@ -214,6 +214,7 @@ def get_random_fact(uri, label, type):
 					"entity": uri.split('/')[-1]
 				}
 		}
+		print("fact, image", fact, image)
 		return fact, image
 	else:
 		fact = {
@@ -241,7 +242,7 @@ def find_fact():
 			return formatted, image
 		else:
 			print("No fact found.")
-			return None
+			return None, None
 	except Exception as e:
 		print(f"An error occurred: {e}")
 
@@ -267,7 +268,8 @@ if __name__ == "__main__":
 
 	# Post the fact to Bluesky
 	if fact:
-		print(fact)
+		print("fact", fact)
+		print("image", image)
 		try:
 			client = Client()
 			client.login(login, password)
