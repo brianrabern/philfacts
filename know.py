@@ -139,6 +139,21 @@ def get_description(entity_uri):
 	else:
 		return None
 
+def get_image(entity_uri):
+	query = f"""
+	SELECT ?image WHERE {{
+		<{entity_uri}> wdt:P18 ?image.
+	}}
+	"""
+
+	data = query_wikidata(query)
+	print("image data", data)
+	if data and 'results' in data and 'bindings' in data['results'] and data['results']['bindings']:
+		image_url = data['results']['bindings'][0]['image']['value']
+		return image_url
+	else:
+		return None
+
 
 def get_random_fact(uri, label, type):
 	if not uri or not label:
@@ -147,6 +162,8 @@ def get_random_fact(uri, label, type):
 	description = get_description(uri)
 	if not description:
 		return None
+
+	image = get_image(uri)
 
 	# use match and switch
 	if type == 'philosophers':
@@ -173,7 +190,7 @@ def get_random_fact(uri, label, type):
 					object = data['results']['bindings'][0]['factLabel']['value']
 				elif data['results']['bindings'][0].get('fact'):
 					object = data['results']['bindings'][0]['fact']['value']
-				info = {
+				fact = {
 					"label": label,
 					"relation_name": relation_name,
 					"object": object,
@@ -183,31 +200,30 @@ def get_random_fact(uri, label, type):
 						"relation": relation_uri
 					}
 				}
-				return info
+				return fact, image
 			else:
 				# No fact found, retry after a delay
 				retries += 1
 				print(f"Retrying ({retries}/{MAX_RETRIES})...")
 				time.sleep(RETRY_DELAY)
 
-		# No fact found after all retries
-		info = {
+		fact = {
 				"label": label,
 				"description": description,
 				"wikidata_ids": {
 					"entity": uri.split('/')[-1]
 				}
 		}
-		return info
+		return fact, image
 	else:
-		info = {
+		fact = {
 			"label": label,
 			"description": description,
 			"wikidata_ids": {
 				"entity": uri.split('/')[-1]
 			}
 		}
-		return info
+		return fact, image
 
 
 def find_fact():
@@ -219,10 +235,10 @@ def find_fact():
 		uri, label = get_random_entity(random_offset, random_type)
 		print("Found entity:", label, uri)
 
-		fact = get_random_fact(uri, label, random_type)
+		fact,image = get_random_fact(uri, label, random_type)
 		if fact:
 			formatted = ai_format(fact)
-			return formatted
+			return formatted, image
 		else:
 			print("No fact found.")
 			return None
@@ -231,6 +247,7 @@ def find_fact():
 
 if __name__ == "__main__":
 	import os
+	import requests
 	from atproto import Client
 
 	try:
@@ -243,7 +260,7 @@ if __name__ == "__main__":
 	# Try to find a fact
 	count = 0
 	while count < 3:
-		fact = find_fact()
+		fact,image = find_fact()
 		if fact:
 			break
 		count += 1
@@ -256,7 +273,24 @@ if __name__ == "__main__":
 			client.login(login, password)
 			print("Logged in successfully.")
 
-			post = client.send_post(fact)
-			print(f"Posted: {post}")
+			   # Fetch the image from the URL
+			img_data = None
+			if image:
+				response = requests.get(image, allow_redirects=True)
+				if response.status_code == 200:
+					image_url = response.url
+					print("image url", image_url)
+					ret = requests.get(image_url)
+					img_data = ret.content
+					print("Fetched image data", img_data)
+
+			if img_data:
+				# Post the fact with the image
+				client.send_image(text=fact, image=img_data, image_alt=fact)
+				print("Posted fact and image.")
+			else:
+				# Post the fact without an image
+				client.send_post(fact)
+				print("Posted fact without image.")
 		except Exception as e:
 			print(f"An error occurred: {e}")
