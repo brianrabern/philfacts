@@ -33,9 +33,9 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
                         "role": "user",
                         "content": (
                             "Using the data in the following dictionary, create a polished and engaging Bluesky post in the form: "
-                            "\"Did you know that {label}, {description}, {relation_name} {object}?\" (wikidata) \n"
+                            "Did you know that {label}, {description}, {relation_name} {object}? (wikidata ids) #hashags \n"
                             f"Dictionary: {json.dumps(info, indent=2)}"
-                            "Example format: \"Did you know that Ludwig Wittgenstein, an Austrian-British philosopher, was a student of Bertrand Russell? (Q9391, P184)\" "
+                            "Example format: Did you know that Ludwig Wittgenstein, an Austrian-British philosopher, was a student of Bertrand Russell? (Q9391, P184) #logic #AnalyticPhilosophy"
                             "Follow these guidelines: \n"
                             "(1) Format dates in a human-readable way (e.g., 'October 31, 1930').\n"
                             "(2) Escape special characters and handle non-English characters properly.\n"

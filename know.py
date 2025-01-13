@@ -159,27 +159,27 @@ def get_image(entity_uri):
 
 # Write a single QID to JSON file for record-keeping
 def write_qid(qid):
-    try:
-        with open('past_posts.json', 'r') as f:
-            old_qids = json.load(f)
-    except FileNotFoundError:
-        old_qids = {}
+	try:
+		with open('past_posts.json', 'r') as f:
+			old_qids = json.load(f)
+	except FileNotFoundError:
+		old_qids = {}
 
-    old_qids[qid] = True
+	old_qids[qid] = True
 
-    with open('past_posts.json', 'w') as f:
-        json.dump(old_qids, f)
+	with open('past_posts.json', 'w') as f:
+		json.dump(old_qids, f)
 
-    return True
+	return True
 
 # Read QIDs from JSON file
 def read_qids():
-    try:
-        with open('past_posts.json', 'r') as f:
-            qids = json.load(f)
-    except FileNotFoundError:
-        qids = {}
-    return qids
+	try:
+		with open('past_posts.json', 'r') as f:
+			qids = json.load(f)
+	except FileNotFoundError:
+		qids = {}
+	return qids
 
 
 def get_random_fact(uri, label, type):
@@ -301,6 +301,53 @@ def find_fact():
 	except Exception as e:
 		print(f"An error occurred: {e}")
 
+# find hashtags in the formatted fact and add them to the entities list
+def find_hashtags(text):
+	tags = []
+
+	for word in text.split():
+		if word.startswith("#"):
+			print("hashtag:", word)
+			start = text.find(word)
+			end = start + len(word)
+			tags.append({
+				"index": {
+					"byteStart": start,
+					"byteEnd": end
+				},
+				"features": [
+					{
+						"$type": "app.bsky.richtext.facet#tag",
+						"tag": word[1:]  # Exclude the '#' for the tag attribute
+					}
+				]
+			})
+
+	return tags
+
+def find_wikidata_link(text):
+	links = []
+	for word in text.split():
+		if word.startswith("(Q"):
+			QID = word[1:-1] if (word.endswith(')') or word.endswith(',')) else word[1:]
+			print(f"uri: https://www.wikidata.org/wiki/{QID}")
+			start = text.find(QID)
+			end = start + len(QID)
+			links.append({
+				"index": {
+					"byteStart": start,
+					"byteEnd": end
+				},
+				"features": [
+					{
+						"$type": "app.bsky.richtext.facet#link",
+						"uri": f"https://www.wikidata.org/wiki/{QID}"
+					}
+				]
+			})
+	return links
+
+
 if __name__ == "__main__":
 	import os
 	import requests
@@ -330,6 +377,12 @@ if __name__ == "__main__":
 			client.login(login, password)
 			print("Logged in successfully.")
 
+			# Find hashtags in the formatted fact
+			tags = find_hashtags(fact)
+			links = find_wikidata_link(fact)
+			facets = tags + links
+			print("facets", facets)
+
 			   # Fetch the image from the URL
 			img_data = None
 			if image:
@@ -343,11 +396,33 @@ if __name__ == "__main__":
 
 			if img_data:
 				# Post the fact with the image
-				client.send_image(text=fact, image=img_data, image_alt=fact)
+				post_data = {
+					"text": fact,
+					"facets": facets,
+					"image": img_data,
+					"image_alt": fact
+				}
+				print("post_data", post_data)
+				client.send_image(
+					**post_data
+				)
 				print("Posted fact and image.")
 			else:
 				# Post the fact without an image
-				client.send_post(fact)
+				# client.send_post(fact)
+				post_data = {
+					"text": fact,
+					"facets": facets
+				}
+				print("post_data", post_data)
+				client.send_post(
+					**post_data
+				)
 				print("Posted fact without image.")
 		except Exception as e:
 			print(f"An error occurred: {e}")
+
+
+	# test = '"Did you know that Xuanxue is post-classical Chinese philosophy bringing together Daoist and Confucian beliefs? (Q599057)" #ChinesePhilosophy #Daoism #Confucianism'
+	# entities = find_hashtags(test)
+	# print("entities", entities)
