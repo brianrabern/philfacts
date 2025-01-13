@@ -1,6 +1,7 @@
 from SPARQLWrapper import SPARQLWrapper, JSON
 import random
 import time
+import json
 from ai import ai_format
 
 MAX_RETRIES = 5
@@ -140,6 +141,7 @@ def get_description(entity_uri):
 		return None
 
 def get_image(entity_uri):
+	print("getting image for", entity_uri)
 	query = f"""
 	SELECT ?image WHERE {{
 		<{entity_uri}> wdt:P18 ?image.
@@ -153,6 +155,31 @@ def get_image(entity_uri):
 		return image_url
 	else:
 		return None
+
+
+# Write a single QID to JSON file for record-keeping
+def write_qid(qid):
+    try:
+        with open('past_posts.json', 'r') as f:
+            old_qids = json.load(f)
+    except FileNotFoundError:
+        old_qids = {}
+
+    old_qids[qid] = True
+
+    with open('past_posts.json', 'w') as f:
+        json.dump(old_qids, f)
+
+    return True
+
+# Read QIDs from JSON file
+def read_qids():
+    try:
+        with open('past_posts.json', 'r') as f:
+            qids = json.load(f)
+    except FileNotFoundError:
+        qids = {}
+    return qids
 
 
 def get_random_fact(uri, label, type):
@@ -183,6 +210,7 @@ def get_random_fact(uri, label, type):
 
 			print(f"Getting random fact for {label} relation {relation_name}...")
 			data = query_wikidata(query)
+			print("data", data)
 
 
 			if data and 'results' in data and 'bindings' in data['results'] and data['results']['bindings']:
@@ -190,6 +218,7 @@ def get_random_fact(uri, label, type):
 					object = data['results']['bindings'][0]['factLabel']['value']
 				elif data['results']['bindings'][0].get('fact'):
 					object = data['results']['bindings'][0]['fact']['value']
+
 				fact = {
 					"label": label,
 					"relation_name": relation_name,
@@ -200,7 +229,17 @@ def get_random_fact(uri, label, type):
 						"relation": relation_uri
 					}
 				}
-				return fact, image
+
+				qids = read_qids()
+				print("qids", qids)
+				if f"{uri.split('/')[-1]}{relation_uri}" in qids:
+					print("Fact already posted, retrying...")
+					retries += 1
+					time.sleep(RETRY_DELAY)
+					continue
+				else:
+					write_qid(f"{uri.split('/')[-1]}{relation_uri}")
+					return fact, image
 			else:
 				# No fact found, retry after a delay
 				retries += 1
@@ -214,8 +253,14 @@ def get_random_fact(uri, label, type):
 					"entity": uri.split('/')[-1]
 				}
 		}
-		print("fact, image", fact, image)
-		return fact, image
+		qids = read_qids()
+		if f"{uri.split('/')[-1]}" in qids:
+			print("Fact already posted, retrying...")
+			retries += 1
+			time.sleep(RETRY_DELAY)
+		else:
+			write_qid(f"{uri.split('/')[-1]}")
+			return fact, image
 	else:
 		fact = {
 			"label": label,
@@ -224,11 +269,19 @@ def get_random_fact(uri, label, type):
 				"entity": uri.split('/')[-1]
 			}
 		}
-		return fact, image
+		qids = read_qids()
+		if f"{uri.split('/')[-1]}" in qids:
+			print("Fact already posted, retrying...")
+			retries += 1
+			time.sleep(RETRY_DELAY)
+		else:
+			write_qid(f"{uri.split('/')[-1]}")
+			return fact, image
 
 
 def find_fact():
 	try:
+		print("Finding a fact...")
 		random_type = random.choice(entities)
 		total, random_offset = get_count(random_type)
 		print(f"Offset/Total: {random_offset} of {total}")
@@ -238,7 +291,9 @@ def find_fact():
 
 		fact,image = get_random_fact(uri, label, random_type)
 		if fact:
+			print("Found fact:", fact)
 			formatted = ai_format(fact)
+			print("Formatted fact:", formatted, image)
 			return formatted, image
 		else:
 			print("No fact found.")
