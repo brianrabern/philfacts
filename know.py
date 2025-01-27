@@ -10,15 +10,53 @@ RETRY_DELAY = 1
 entities =[
 	'philosophers',
 	'philosophical_concepts',
-	'philosophical_branches',
-	'philosophical_movements'
+	# 'philosophical_branches',
+	'philosophical_movements',
+	'philosophical_texts',
+    'intellectual_debates',
+    'philosophical_institutions'
 ]
-# philosophers
+
 had_occupation = 'wdt:P106'
-philosopher = 'wd:Q4964182'
-
-
 instance_of = 'wdt:P31'
+
+# philosophers
+philosopher = 'wd:Q4964182'
+philosopher_relations = [
+	('date_of_birth', 'wdt:P569'),
+	('place_of_birth', 'wdt:P19'),
+	('student_of', 'wdt:P1066'),
+	('notable_work', 'wdt:P800'),
+	('studied_at', 'wdt:P69'),
+	('worked_at', 'wdt:P108'),
+	('doctoral_advisor', 'wdt:P184'),
+	('supervised', 'wdt:P185'),
+	('influenced_by', 'wdt:P737'),
+	('date_of_death', 'wdt:P570'),
+	('place_of_death', 'wdt:P20'),
+	('manner_of_death', 'wdt:P1196'),
+	('award_received', 'wdt:P166'),
+	('movement', 'wdt:P135'),
+	('significant_event', 'wdt:P793'),
+	('student_was', 'wdt:P185'),
+	('intellectual_rival', 'wdt:P463'),
+    ('debated', 'wdt:P793'),
+    ('correspondence_with', 'wdt:P2875'),
+    ('critical_reception', 'wdt:P4444'),
+    ('notable_idea', 'wdt:P7937'),
+    ('paradigm', 'wdt:P6104')
+]
+
+# Philosophical Texts
+philosophical_text = 'wd:Q7725634'
+text_relations = [
+    ('main_subject', 'wdt:P921'),
+    ('author', 'wdt:P50'),
+    ('influenced', 'wdt:P737'),
+    ('cited_by', 'wdt:P2860'),
+    ('conflicting_view', 'wdt:P461')  # Opposite philosophical positions
+]
+
 
 # philosophical_concepts
 philosophical_concept = 'wd:Q33104279'
@@ -30,24 +68,8 @@ philosophical_branch = 'wd:Q22811234'
 philosophical_movement = 'wd:Q2915955'
 
 
-# Relations to extract for a philosopher
-philosopher_relations = [
-	('date_of_birth', 'wdt:P569'),
-	('place_of_birth', 'wdt:P19'),
-	('student_of', 'wdt:P1066'),
-	('notable_work', 'wdt:P800'),
-	('studied_at', 'wdt:P69'),
-	('worked_at', 'wdt:P108'),
-	('supervised', 'wdt:P185'),
-	('influenced_by', 'wdt:P737'),
-	('date_of_death', 'wdt:P570'),
-	('place_of_death', 'wdt:P20'),
-	('manner_of_death', 'wdt:P1196'),
-	('award_received', 'wdt:P166'),
-	('movement', 'wdt:P135'),
-	('significant_event', 'wdt:P793'),
-	('student_was', 'wdt:P185'),
-]
+
+
 
 def query_wikidata(query):
 	try:
@@ -92,10 +114,10 @@ def get_random_entity(random_offset, type):
 			statement = f'?entity {had_occupation} {philosopher}.'
 		case 'philosophical_concepts':
 			statement = f'?entity {instance_of} {philosophical_concept}.'
-		case 'philosophical_branches':
-			statement = f'?entity {instance_of} {philosophical_branch}.'
 		case 'philosophical_movements':
 			statement = f'?entity {instance_of} {philosophical_movement}.'
+		case 'philosophical_texts':
+			statement = f'?entity {instance_of} {philosophical_text}.'
 
 	query = f"""
 			SELECT DISTINCT ?entity ?entityLabel WHERE {{
@@ -193,10 +215,13 @@ def get_random_fact(uri, label, type):
 	image = get_image(uri)
 
 	# use match and switch
-	if type == 'philosophers':
+	if type == 'philosophers' or type == 'philosophical_texts':
 		retries = 0
 		while retries < MAX_RETRIES:
-			relation_name, relation_uri = random.choice(philosopher_relations)
+			if type == 'philosophers':
+				relation_name, relation_uri = random.choice(philosopher_relations)
+			elif type == 'philosophical_texts':
+				relation_name, relation_uri = random.choice(text_relations)
 
 			query = f"""
 				SELECT ?fact ?factLabel WHERE {{
@@ -330,7 +355,6 @@ def find_wikidata_link(text):
 	for word in text.split():
 		if word.startswith("(Q"):
 			QID = word[1:-1] if (word.endswith(')') or word.endswith(',')) else word[1:]
-			print(f"uri: https://www.wikidata.org/wiki/{QID}")
 			start = text.find(QID)
 			end = start + len(QID)
 			links.append({
