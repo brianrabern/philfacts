@@ -10,11 +10,11 @@ RETRY_DELAY = 1
 entities =[
 	'philosophers',
 	'philosophical_concepts',
-	# 'philosophical_branches',
 	'philosophical_movements',
 	'philosophical_texts',
-    'intellectual_debates',
-    'philosophical_institutions'
+    # 'intellectual_debates',
+	# 'philosophical_branches',
+    # 'philosophical_institutions'
 ]
 
 had_occupation = 'wdt:P106'
@@ -60,15 +60,11 @@ text_relations = [
 
 # philosophical_concepts
 philosophical_concept = 'wd:Q33104279'
-
-#philosophical_branches
-philosophical_branch = 'wd:Q22811234'
-
 #philosophical_movements
 philosophical_movement = 'wd:Q2915955'
 
-
-
+# #philosophical_branches
+# philosophical_branch = 'wd:Q22811234'
 
 
 def query_wikidata(query):
@@ -91,10 +87,12 @@ def get_count(type):
 			condition = f"?entity {had_occupation} {philosopher}."
 		case 'philosophical_concepts':
 			condition = f"?entity {instance_of} {philosophical_concept}."
-		case 'philosophical_branches':
-			condition = f"?entity {instance_of} {philosophical_branch}."
+		# case 'philosophical_branches':
+		# 	condition = f"?entity {instance_of} {philosophical_branch}."
 		case 'philosophical_movements':
 			condition = f"?entity {instance_of} {philosophical_movement}."
+		case 'philosophical_texts':
+			condition = f"?entity {instance_of} {philosophical_text}."
 
 	query = f"""
 			SELECT (COUNT(DISTINCT ?entity) AS ?count) WHERE {{
@@ -307,6 +305,7 @@ def get_random_fact(uri, label, type):
 def find_fact():
 	try:
 		print("Finding a fact...")
+
 		random_type = random.choice(entities)
 		total, random_offset = get_count(random_type)
 		print(f"Offset/Total: {random_offset} of {total}")
@@ -325,6 +324,7 @@ def find_fact():
 			return None, None
 	except Exception as e:
 		print(f"An error occurred: {e}")
+		return None, None
 
 # find hashtags in the formatted fact and add them to the entities list
 def find_hashtags(text):
