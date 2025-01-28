@@ -15,7 +15,7 @@ client = OpenAI(
   api_key=API_KEY,
 )
 
-RETRIES = 3
+RETRIES = 5
 DELAY = 2
 
 def ai_format(info, retries=RETRIES, delay=DELAY):
@@ -29,6 +29,7 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
 				# model ="google/gemini-2.0-flash-exp:free",
 				# model ="meta-llama/llama-3.2-1b-instruct:free",
 				messages=[
+
 				{
 					"role": "user",
 					"content": (
@@ -48,18 +49,20 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
 						"1. For thinkers: Highlight notable works/rivalries in parentheses\n"
 						"2. For concepts: Connect to modern relevance ('shapes modern debates about...')\n"
 						"3. Use active verbs: 'sparked controversy', 'challenged conventional', 'pioneered'\n"
-						"4. Include 1-3 contextual hashtags from: era (#Enlightenment), school (#Stoicism), notable work (#BeingAndNothingness)\n\n"
+						"4. Include 1-3 contextual hashtags at the end, e.g. from era (#Enlightenment), school (#Stoicism), notable work (#BeingAndNothingness), etc.\n\n"
 						"**Formatting:**\n"
 						"- Natural date formats: 'Spring 1844' if exact date unknown\n"
 						"- Handle non-English diacritics properly\n"
 						"- Wikidata IDs in (Q###) format at end\n"
+						"- No quotes around the post text\n"
 						"- Max 280 characters including hashtags\n\n"
 						"**Quality Control:**\n"
-						"Return ONLY the polished post without quotation marks or 'None' if:\n"
+						"Return ONLY the polished post without markdown or 'None' if:\n"
 						"- Fact is too generic\n"
 						"- Key information missing\n"
 						"- Character limit exceeded after 3 revision attempts\n"
 						"- Fails to connect to broader philosophical context\n"
+						"- Post exceeds the 280-character limit\n"
 					)
 				}
 			]
@@ -70,11 +73,14 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
 			if result == "None":
 				# trigger an exception to retry
 				raise Exception("No valid response")
+			if len(result) > 300:
+				# trigger an exception to retry
+				raise Exception("Response too long")
 			return result
 
 		except Exception as e:
 			# Handle specific errors here
-			print(f"Error querying OpenAI: {e}")
+			print(f"Error querying AI: {e}")
 
 			# If we haven't exhausted the retries, wait and retry
 			attempt += 1
