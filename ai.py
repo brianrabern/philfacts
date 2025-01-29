@@ -2,6 +2,7 @@ from openai import OpenAI
 import json
 import time
 import os
+import re
 
 try:
 	from config import API_KEY
@@ -55,14 +56,15 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
 						"- Handle non-English diacritics properly\n"
 						"- Wikidata IDs in (Q###) format at end\n"
 						"- No quotes around the post text\n"
-						"- Max 280 characters including hashtags\n\n"
-						"**Quality Control:**\n"
-						"Return ONLY the polished post without markdown or 'None' if:\n"
+						"- No markdown (plain text only).\n"
+						"- Max 300 characters including IDs and hashtags\n\n"
+						"**Quality Control: Return 'None' if:**\n"
 						"- Fact is too generic\n"
 						"- Key information missing\n"
-						"- Character limit exceeded after 3 revision attempts\n"
 						"- Fails to connect to broader philosophical context\n"
-						"- Post exceeds the 280-character limit\n"
+						"- Post exceeds the character limit\n"
+						"**Output**\n"
+						"- The final polished post should be wrapped in <post></post> tags for easy parsing."
 					)
 				}
 			]
@@ -70,13 +72,20 @@ def ai_format(info, retries=RETRIES, delay=DELAY):
 
 			# Successfully got a response
 			result = completion.choices[0].message.content
-			if result == "None":
+			print(f"AI response: {result}")
+
+			post_found = re.search(r'<post>(.*?)</post>', result, re.DOTALL)
+			post = post_found.group(1).strip() if post_found else None
+			print(f"Post: {post}")
+
+
+			if result == "None" or post == "None" or post is None:
 				# trigger an exception to retry
 				raise Exception("No valid response")
-			if len(result) > 300:
+			if len(post) > 300:
 				# trigger an exception to retry
 				raise Exception("Response too long")
-			return result
+			return post
 
 		except Exception as e:
 			# Handle specific errors here

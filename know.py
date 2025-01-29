@@ -3,6 +3,7 @@ import random
 import time
 import json
 from ai import ai_format
+import re
 
 MAX_RETRIES = 5
 RETRY_DELAY = 1
@@ -326,50 +327,45 @@ def find_fact():
 		print(f"An error occurred: {e}")
 		return None, None
 
-# find hashtags in the formatted fact and add them to the entities list
+
 def find_hashtags(text):
-	tags = []
-
-	for word in text.split():
-		if word.startswith("#"):
-			print("hashtag:", word)
-			start = text.find(word)
-			end = start + len(word)
-			tags.append({
-				"index": {
-					"byteStart": start,
-					"byteEnd": end
-				},
-				"features": [
-					{
-						"$type": "app.bsky.richtext.facet#tag",
-						"tag": word[1:]  # Exclude the '#' for the tag attribute
-					}
-				]
-			})
-
-	return tags
+    tags = []
+    # Iterate over hashtag matches
+    for match in re.finditer(r'#(\w+)', text):
+        # Get character-based start/end
+        char_start = match.start()
+        char_end = match.end()
+        # Convert to byte positions
+        byte_start = len(text[:char_start].encode('utf-8'))
+        byte_end = len(text[:char_end].encode('utf-8'))
+        tags.append({
+            "index": {"byteStart": byte_start, "byteEnd": byte_end},
+            "features": [{
+                "$type": "app.bsky.richtext.facet#tag",
+                "tag": match.group(1)
+            }]
+        })
+    return tags
 
 def find_wikidata_link(text):
-	links = []
-	for word in text.split():
-		if word.startswith("(Q"):
-			QID = word[1:-1] if (word.endswith(')') or word.endswith(',')) else word[1:]
-			start = text.find(QID)
-			end = start + len(QID)
-			links.append({
-				"index": {
-					"byteStart": start,
-					"byteEnd": end
-				},
-				"features": [
-					{
-						"$type": "app.bsky.richtext.facet#link",
-						"uri": f"https://www.wikidata.org/wiki/{QID}"
-					}
-				]
-			})
-	return links
+    links = []
+    # Match QIDs inside parentheses
+    for match in re.finditer(r'\(\s*(Q\d+)\s*\)', text):
+        qid = match.group(1)
+        # Character positions for the QID (group 1)
+        char_start = match.start(1)
+        char_end = match.end(1)
+        # Convert to byte positions
+        byte_start = len(text[:char_start].encode('utf-8'))
+        byte_end = len(text[:char_end].encode('utf-8'))
+        links.append({
+            "index": {"byteStart": byte_start, "byteEnd": byte_end},
+            "features": [{
+                "$type": "app.bsky.richtext.facet#link",
+                "uri": f"https://www.wikidata.org/wiki/{qid}"
+            }]
+        })
+    return links
 
 
 if __name__ == "__main__":
